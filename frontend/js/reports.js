@@ -101,7 +101,7 @@ function renderMonthlyChart(monthly) {
       labels: monthly.map((m) => m.month),
       datasets: [
         {
-          label: "Total Cost ($)",
+          label: "Total Cost (Tk)",
           data: monthly.map((m) => m.total_cost),
           backgroundColor: "rgba(37, 99, 235, 0.7)",
         },

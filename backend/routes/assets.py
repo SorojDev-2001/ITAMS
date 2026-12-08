@@ -1,6 +1,7 @@
 from datetime import date
 from flask import Blueprint, current_app, g, jsonify, request, send_file
 from sqlalchemy import or_
+from sqlalchemy.orm import joinedload, selectinload
 from models import (
     Asset,
     AssetAssignment,
@@ -61,7 +62,15 @@ def list_assets():
     if location:
         query = query.filter(Asset.location.ilike(f"%{location}%"))
 
-    assets = query.order_by(Asset.id.asc()).all()
+    assets = (
+        query.options(
+            joinedload(Asset.asset_type),
+            joinedload(Asset.condition),
+            selectinload(Asset.assignments).joinedload(AssetAssignment.user),
+        )
+        .order_by(Asset.id.asc())
+        .all()
+    )
     return jsonify([a.to_dict() for a in assets]), 200
 
 
@@ -76,7 +85,7 @@ def create_asset():
     if not type_id or not serial_no:
         return jsonify(error="type_id and serial_no are required"), 400
 
-    if not AssetType.query.get(type_id):
+    if not db.session.get(AssetType, type_id):
         return jsonify(error="Invalid type_id"), 400
 
     if Asset.query.filter_by(serial_no=serial_no).first():
@@ -84,7 +93,7 @@ def create_asset():
 
     condition_id = data.get("condition_id")
     if condition_id:
-        if not AssetCondition.query.get(condition_id):
+        if not db.session.get(AssetCondition, condition_id):
             return jsonify(error="Invalid condition_id"), 400
     else:
         good_cond = AssetCondition.query.filter_by(name="good").first()
@@ -137,12 +146,12 @@ def update_asset(asset_id):
     data = request.get_json(silent=True) or {}
 
     if "type_id" in data:
-        if not AssetType.query.get(data["type_id"]):
+        if not db.session.get(AssetType, data["type_id"]):
             return jsonify(error="Invalid type_id"), 400
         asset.type_id = data["type_id"]
 
     if "condition_id" in data:
-        if not AssetCondition.query.get(data["condition_id"]):
+        if not db.session.get(AssetCondition, data["condition_id"]):
             return jsonify(error="Invalid condition_id"), 400
         asset.condition_id = data["condition_id"]
 
@@ -197,7 +206,7 @@ def assign_asset(asset_id):
     if not user_id:
         return jsonify(error="user_id is required"), 400
 
-    user = User.query.get(user_id)
+    user = db.session.get(User, user_id)
     if not user:
         return jsonify(error="User not found"), 404
 

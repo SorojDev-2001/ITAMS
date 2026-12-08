@@ -332,13 +332,33 @@ textarea {
   font-size: 0.88rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.15s, border-color 0.15s;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease, opacity 0.15s ease;
   text-decoration: none;
 }
 
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
 .btn:disabled {
-  opacity: 0.6;
+  opacity: 0.65;
   cursor: not-allowed;
+}
+
+.btn.is-loading {
+  position: relative;
+  pointer-events: none;
+}
+
+.btn.is-loading::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: itams-spin 0.6s linear infinite;
+  flex-shrink: 0;
 }
 
 .btn-primary {
@@ -478,6 +498,7 @@ tr.row-due-today td {
   margin-bottom: 16px;
   font-size: 0.9rem;
   border: 1px solid transparent;
+  animation: itams-fade-slide 0.18s ease-out;
 }
 
 .alert-error {
@@ -505,9 +526,40 @@ tr.row-due-today td {
 }
 
 .loading-text {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
   color: var(--text-muted);
   font-size: 0.9rem;
-  padding: 12px 0;
+  padding: 20px 12px;
+  text-align: center;
+}
+
+td.loading-text {
+  display: table-cell;
+  text-align: center;
+  padding: 24px 12px;
+}
+
+td.loading-text::before,
+p.loading-text::before {
+  content: "";
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: 2.5px solid #cbd5e1;
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  vertical-align: -3px;
+  margin-right: 8px;
+  animation: itams-spin 0.65s linear infinite;
+}
+
+tbody.is-refreshing {
+  opacity: 0.55;
+  transition: opacity 0.15s ease;
+  pointer-events: none;
 }
 
 .empty-text {
@@ -522,15 +574,21 @@ tr.row-due-today td {
   position: fixed;
   inset: 0;
   background: rgba(15, 23, 42, 0.55);
-  display: none;
+  display: flex;
   align-items: center;
   justify-content: center;
   padding: 16px;
   z-index: 1000;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.18s ease, visibility 0.18s ease;
 }
 
 .modal-backdrop.open {
-  display: flex;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
 }
 
 .modal {
@@ -542,6 +600,77 @@ tr.row-due-today td {
   max-height: 90vh;
   overflow-y: auto;
   padding: 22px;
+  transform: translateY(10px) scale(0.98);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.modal-backdrop.open .modal {
+  transform: translateY(0) scale(1);
+}
+
+/* Toast Notifications */
+.toast-container {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 1200;
+  pointer-events: none;
+}
+
+.toast {
+  background: #0f172a;
+  color: #ffffff;
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  font-weight: 500;
+  box-shadow: 0 10px 15px -3px rgba(15, 23, 42, 0.2);
+  border-left: 4px solid var(--primary);
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.toast.toast-success {
+  border-left-color: var(--success);
+}
+
+.toast.toast-error {
+  border-left-color: var(--danger);
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@keyframes itams-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes itams-fade-slide {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 .modal-header {

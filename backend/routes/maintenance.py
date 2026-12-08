@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 from flask import Blueprint, jsonify, request
 from models import Asset, MaintenanceSchedule, db
 from utils.auth import role_required
@@ -27,7 +27,7 @@ def create_schedule():
     if not asset_id or not task or not interval_days or not next_due_raw:
         return jsonify(error="asset_id, task, interval_days, and next_due are required"), 400
 
-    if not Asset.query.get(asset_id):
+    if not db.session.get(Asset, asset_id):
         return jsonify(error="Asset not found"), 404
 
     try:
@@ -61,7 +61,7 @@ def update_schedule(schedule_id):
     data = request.get_json(silent=True) or {}
 
     if "asset_id" in data:
-        if not Asset.query.get(data["asset_id"]):
+        if not db.session.get(Asset, data["asset_id"]):
             return jsonify(error="Asset not found"), 404
         schedule.asset_id = data["asset_id"]
 
@@ -98,3 +98,14 @@ def delete_schedule(schedule_id):
     db.session.delete(schedule)
     db.session.commit()
     return jsonify(message="Maintenance schedule deleted"), 200
+
+
+@maintenance_bp.route("/<int:schedule_id>/complete", methods=["POST"])
+@role_required("admin", "superadmin")
+def complete_schedule(schedule_id):
+    """Mark a maintenance task completed and advance next_due by interval_days."""
+    schedule = MaintenanceSchedule.query.get_or_404(schedule_id)
+    base_date = max(schedule.next_due, date.today())
+    schedule.next_due = base_date + timedelta(days=schedule.interval_days)
+    db.session.commit()
+    return jsonify(schedule.to_dict()), 200

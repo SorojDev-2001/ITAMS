@@ -2,6 +2,7 @@ from collections import defaultdict
 from datetime import date, timedelta
 from flask import Blueprint, jsonify, send_file
 from sqlalchemy import func
+from sqlalchemy.orm import selectinload
 from models import Asset, Issue, WorkOrder, db
 from services.pdf_service import generate_summary_pdf
 from utils.auth import role_required
@@ -12,7 +13,7 @@ reports_bp = Blueprint("reports", __name__, url_prefix="/api/reports")
 def _build_summary():
     # Monthly maintenance count and cost
     monthly_map = defaultdict(lambda: {"count": 0, "total_cost": 0.0})
-    work_orders = WorkOrder.query.all()
+    work_orders = WorkOrder.query.options(selectinload(WorkOrder.parts_used)).all()
 
     resolution_hours = []
     for wo in work_orders:

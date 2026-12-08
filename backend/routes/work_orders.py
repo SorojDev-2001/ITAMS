@@ -1,6 +1,10 @@
 from datetime import datetime, timezone
 from flask import Blueprint, g, jsonify, request
+from sqlalchemy.orm import joinedload, selectinload
 from models import (
+    Asset,
+    AssetCondition,
+    Issue,
     Part,
     User,
     WorkOrder,
@@ -29,8 +33,28 @@ def list_work_orders():
     if role_name == "technician":
         query = query.filter(WorkOrder.technician_id == g.current_user.id)
 
-    orders = query.order_by(WorkOrder.created_at.desc()).all()
+    orders = (
+        query.options(
+            joinedload(WorkOrder.status),
+            joinedload(WorkOrder.technician),
+            joinedload(WorkOrder.issue).joinedload(Issue.priority),
+            joinedload(WorkOrder.issue).joinedload(Issue.reporter),
+            joinedload(WorkOrder.issue).joinedload(Issue.asset).joinedload(Asset.asset_type),
+            selectinload(WorkOrder.parts_used).joinedload(WorkOrderPart.part),
+        )
+        .order_by(WorkOrder.created_at.desc())
+        .all()
+    )
     return jsonify([wo.to_dict() for wo in orders]), 200
+
+
+def _sync_asset_condition(wo, target_condition_name):
+    asset = wo.issue.asset if wo.issue else None
+    if not asset or (asset.condition and asset.condition.name == "retired"):
+        return
+    cond = AssetCondition.query.filter_by(name=target_condition_name).first()
+    if cond:
+        asset.condition_id = cond.id
 
 
 @work_orders_bp.route("/<int:wo_id>/assign", methods=["PUT"])
@@ -44,7 +68,7 @@ def assign_work_order(wo_id):
     if not technician_id:
         return jsonify(error="technician_id is required"), 400
 
-    technician = User.query.get(technician_id)
+    technician = db.session.get(User, technician_id)
     if not technician or not technician.role or technician.role.name != "technician":
         return jsonify(error="User is not a valid technician"), 400
 
@@ -76,7 +100,7 @@ def update_work_order_status(wo_id):
     if not status_id:
         return jsonify(error="status_id is required"), 400
 
-    new_status = WorkOrderStatus.query.get(status_id)
+    new_status = db.session.get(WorkOrderStatus, status_id)
     if not new_status:
         return jsonify(error="Invalid status_id"), 400
 
@@ -90,11 +114,20 @@ def update_work_order_status(wo_id):
     if "repair_notes" in data:
         wo.repair_notes = data["repair_notes"]
     if "labor_cost" in data and data["labor_cost"] is not None:
-        wo.labor_cost = data["labor_cost"]
+        try:
+            labor_cost = float(data["labor_cost"])
+        except (TypeError, ValueError):
+            return jsonify(error="labor_cost must be a number"), 400
+        if labor_cost < 0:
+            return jsonify(error="labor_cost cannot be negative"), 400
+        wo.labor_cost = labor_cost
 
     wo.status_id = new_status.id
-    if new_status.name == "resolved":
+    if new_status.name == "in_progress":
+        _sync_asset_condition(wo, "under_maintenance")
+    elif new_status.name == "resolved":
         wo.resolved_at = datetime.now(timezone.utc)
+        _sync_asset_condition(wo, "good")
 
     db.session.commit()
     return jsonify(wo.to_dict()), 200
@@ -121,7 +154,10 @@ def add_work_order_part(wo_id):
     if quantity <= 0:
         return jsonify(error="quantity must be positive"), 400
 
-    part = Part.query.get(part_id)
+    if wo.status and wo.status.name == "closed":
+        return jsonify(error="Cannot modify parts on a closed work order"), 400
+
+    part = db.session.get(Part, part_id)
     if not part:
         return jsonify(error="Part not found"), 404
 
@@ -143,6 +179,25 @@ def add_work_order_part(wo_id):
     return jsonify(wo.to_dict()), 201
 
 
+@work_orders_bp.route("/<int:wo_id>/parts/<int:part_id>", methods=["DELETE"])
+@role_required("technician")
+def remove_work_order_part(wo_id, part_id):
+    """Remove a part entry from an open/in-progress work order."""
+    wo = WorkOrder.query.get_or_404(wo_id)
+    if wo.technician_id != g.current_user.id:
+        return jsonify(error="Forbidden: not assigned to you"), 403
+    if wo.status and wo.status.name == "closed":
+        return jsonify(error="Cannot modify parts on a closed work order"), 400
+
+    entry = WorkOrderPart.query.filter_by(work_order_id=wo.id, part_id=part_id).first()
+    if not entry:
+        return jsonify(error="Part entry not found on work order"), 404
+
+    db.session.delete(entry)
+    db.session.commit()
+    return jsonify(wo.to_dict()), 200
+
+
 @work_orders_bp.route("/<int:wo_id>/confirm", methods=["PUT"])
 @role_required("employee")
 def confirm_work_order(wo_id):
@@ -160,5 +215,6 @@ def confirm_work_order(wo_id):
         return jsonify(error="Work order status 'closed' not seeded"), 500
 
     wo.status_id = closed_status.id
+    _sync_asset_condition(wo, "good")
     db.session.commit()
     return jsonify(wo.to_dict()), 200

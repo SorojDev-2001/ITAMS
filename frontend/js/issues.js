@@ -28,7 +28,7 @@ async function initReportIssuePage() {
     e.preventDefault();
     showAlert("alertBox", "");
     const btn = document.getElementById("submitIssueBtn");
-    btn.disabled = true;
+    setButtonLoading(btn, true, "Submitting...");
 
     try {
       const res = await apiFetch("/issues", {
@@ -48,7 +48,7 @@ async function initReportIssuePage() {
     } catch (err) {
       showAlert("alertBox", err.message || "Failed to submit issue");
     } finally {
-      btn.disabled = false;
+      setButtonLoading(btn, false);
     }
   });
 }
@@ -62,7 +62,7 @@ async function initMyRequestsPage() {
 
 async function loadMyRequests() {
   const tbody = document.getElementById("requestsTableBody");
-  tbody.innerHTML = '<tr><td colspan="6" class="loading-text">Loading requests...</td></tr>';
+  setTableLoading(tbody, 6, "Loading requests...");
 
   try {
     const items = await apiFetch("/issues/mine");
@@ -88,7 +88,7 @@ async function loadMyRequests() {
             <td class="actions-cell">
               ${
                 canConfirm
-                  ? `<button type="button" class="btn btn-success btn-sm" onclick="confirmResolved(${item.work_order_id})">Confirm Resolved</button>`
+                  ? `<button type="button" class="btn btn-success btn-sm" onclick="confirmResolved(${item.work_order_id}, this)">Confirm Resolved</button>`
                   : "-"
               }
             </td>
@@ -98,16 +98,20 @@ async function loadMyRequests() {
   } catch (err) {
     tbody.innerHTML = "";
     showAlert("alertBox", err.message || "Failed to load requests");
+  } finally {
+    tbody.classList.remove("is-refreshing");
   }
 }
 
-async function confirmResolved(workOrderId) {
+async function confirmResolved(workOrderId, btn) {
   showAlert("alertBox", "");
+  setButtonLoading(btn, true, "Confirming...");
   try {
     await apiFetch(`/work-orders/${workOrderId}/confirm`, { method: "PUT" });
     showAlert("alertBox", "Resolution confirmed. Work order closed.", "success");
     await loadMyRequests();
   } catch (err) {
     showAlert("alertBox", err.message || "Failed to confirm resolution");
+    setButtonLoading(btn, false);
   }
 }

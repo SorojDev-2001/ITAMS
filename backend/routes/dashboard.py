@@ -1,6 +1,7 @@
 from datetime import date, datetime, timedelta, timezone
 from flask import Blueprint, g, jsonify
 from sqlalchemy import func
+from sqlalchemy.orm import selectinload
 from models import Asset, AssetAssignment, Issue, Role, User, WorkOrder, WorkOrderStatus, db
 from utils.auth import login_required
 
@@ -10,7 +11,11 @@ dashboard_bp = Blueprint("dashboard", __name__, url_prefix="/api/dashboard")
 def _cost_this_month():
     now = datetime.now(timezone.utc)
     month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    orders = WorkOrder.query.filter(WorkOrder.created_at >= month_start).all()
+    orders = (
+        WorkOrder.query.options(selectinload(WorkOrder.parts_used))
+        .filter(WorkOrder.created_at >= month_start)
+        .all()
+    )
     return round(sum(wo.total_cost for wo in orders), 2)
 
 

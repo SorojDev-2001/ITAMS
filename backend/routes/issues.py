@@ -3,6 +3,7 @@ from flask import Blueprint, g, jsonify, request
 from models import (
     Asset,
     AssetAssignment,
+    AssetCondition,
     Issue,
     Priority,
     WorkOrder,
@@ -44,7 +45,7 @@ def report_issue():
     if not asset_id or not description or not priority_id:
         return jsonify(error="asset_id, description, and priority_id are required"), 400
 
-    asset = Asset.query.get(asset_id)
+    asset = db.session.get(Asset, asset_id)
     if not asset:
         return jsonify(error="Asset not found"), 404
 
@@ -54,7 +55,7 @@ def report_issue():
     if not active_assignment:
         return jsonify(error="You can only report issues on devices currently assigned to you"), 403
 
-    priority = Priority.query.get(priority_id)
+    priority = db.session.get(Priority, priority_id)
     if not priority:
         return jsonify(error="Invalid priority_id"), 400
 
@@ -77,6 +78,12 @@ def report_issue():
         status_id=open_status.id,
     )
     db.session.add(work_order)
+
+    if not asset.condition or asset.condition.name != "retired":
+        needs_repair = AssetCondition.query.filter_by(name="needs_repair").first()
+        if needs_repair:
+            asset.condition_id = needs_repair.id
+
     db.session.commit()
 
     return jsonify(

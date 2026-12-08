@@ -131,7 +131,7 @@ function escapeHtml(str) {
 
 function formatMoney(amount) {
   const num = Number(amount || 0);
-  return "$" + num.toFixed(2);
+  return "Tk " + num.toFixed(2);
 }
 
 function formatLabel(name) {
@@ -141,12 +141,125 @@ function formatLabel(name) {
 
 function showAlert(containerId, message, type = "error") {
   const el = document.getElementById(containerId);
-  if (!el) return;
-  if (!message) {
-    el.innerHTML = "";
-    return;
+  if (el) {
+    if (!message) {
+      el.innerHTML = "";
+    } else {
+      el.innerHTML = `<div class="alert alert-${type}">${escapeHtml(message)}</div>`;
+    }
   }
-  el.innerHTML = `<div class="alert alert-${type}">${escapeHtml(message)}</div>`;
+  if (message && type === "success") {
+    showToast(message, "success");
+  }
+}
+
+function showToast(message, type = "info", duration = 3000) {
+  let container = document.getElementById("toastContainer");
+  if (!container) {
+    container = document.createElement("div");
+    container.id = "toastContainer";
+    container.className = "toast-container";
+    document.body.appendChild(container);
+  }
+  const toast = document.createElement("div");
+  toast.className = `toast toast-${type}`;
+  toast.textContent = message;
+  container.appendChild(toast);
+
+  requestAnimationFrame(() => toast.classList.add("show"));
+  setTimeout(() => {
+    toast.classList.remove("show");
+    setTimeout(() => toast.remove(), 220);
+  }, duration);
+}
+
+function setButtonLoading(btn, isLoading, loadingText = "Saving...") {
+  if (!btn) return;
+  if (isLoading) {
+    if (!btn.dataset.originalText) {
+      btn.dataset.originalText = btn.textContent;
+    }
+    btn.disabled = true;
+    btn.classList.add("is-loading");
+    btn.textContent = loadingText;
+  } else {
+    btn.disabled = false;
+    btn.classList.remove("is-loading");
+    if (btn.dataset.originalText) {
+      btn.textContent = btn.dataset.originalText;
+      delete btn.dataset.originalText;
+    }
+  }
+}
+
+function setTableLoading(tbody, colspan, message = "Loading...") {
+  if (!tbody) return;
+  const hasContent = tbody.children.length > 0 && !tbody.querySelector(".loading-text");
+  if (hasContent) {
+    tbody.classList.add("is-refreshing");
+  } else {
+    tbody.classList.remove("is-refreshing");
+    tbody.innerHTML = `<tr><td colspan="${colspan}" class="loading-text">${escapeHtml(message)}</td></tr>`;
+  }
+}
+
+function confirmAction({
+  title = "Confirm Action",
+  message = "Are you sure?",
+  confirmText = "Confirm",
+  confirmClass = "btn-danger",
+} = {}) {
+  return new Promise((resolve) => {
+    let backdrop = document.getElementById("itamsConfirmModal");
+    if (!backdrop) {
+      backdrop = document.createElement("div");
+      backdrop.id = "itamsConfirmModal";
+      backdrop.className = "modal-backdrop";
+      backdrop.innerHTML = `
+        <div class="modal" style="max-width:420px;">
+          <div class="modal-header">
+            <h3 class="card-title" id="itamsConfirmTitle"></h3>
+            <button type="button" class="modal-close" id="itamsConfirmClose">&times;</button>
+          </div>
+          <p id="itamsConfirmMsg" style="color:var(--text-muted);font-size:0.92rem;"></p>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" id="itamsConfirmCancel">Cancel</button>
+            <button type="button" class="btn" id="itamsConfirmOk"></button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(backdrop);
+    }
+
+    const titleEl = document.getElementById("itamsConfirmTitle");
+    const msgEl = document.getElementById("itamsConfirmMsg");
+    const okBtn = document.getElementById("itamsConfirmOk");
+    const cancelBtn = document.getElementById("itamsConfirmCancel");
+    const closeBtn = document.getElementById("itamsConfirmClose");
+
+    titleEl.textContent = title;
+    msgEl.textContent = message;
+    okBtn.textContent = confirmText;
+    okBtn.className = `btn ${confirmClass}`;
+
+    const cleanup = (result) => {
+      backdrop.classList.remove("open");
+      okBtn.onclick = null;
+      cancelBtn.onclick = null;
+      closeBtn.onclick = null;
+      backdrop.onclick = null;
+      resolve(result);
+    };
+
+    okBtn.onclick = () => cleanup(true);
+    cancelBtn.onclick = () => cleanup(false);
+    closeBtn.onclick = () => cleanup(false);
+    backdrop.onclick = (e) => {
+      if (e.target === backdrop) cleanup(false);
+    };
+
+    requestAnimationFrame(() => backdrop.classList.add("open"));
+  });
 }
 
 function conditionBadge(name) {

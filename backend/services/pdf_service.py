@@ -44,7 +44,7 @@ def generate_summary_pdf(summary: dict) -> io.BytesIO:
     if monthly:
         rows = [["Month", "Work Orders", "Total Cost"]]
         for m in monthly:
-            rows.append([m["month"], str(m["count"]), f"${m['total_cost']:.2f}"])
+            rows.append([m["month"], str(m["count"]), f"Tk {m['total_cost']:.2f}"])
         elements.append(_styled_table(rows))
     else:
         elements.append(Paragraph("No work order data available.", styles["Normal"]))

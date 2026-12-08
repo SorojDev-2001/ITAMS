@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 from functools import wraps
 import jwt
 from flask import current_app, g, jsonify, request
-from models import User
+from models import User, db
 
 
 def generate_token(user):
@@ -38,7 +38,7 @@ def _authenticate_request():
     except jwt.InvalidTokenError:
         return None, (jsonify(error="Invalid token"), 401)
 
-    user = User.query.get(payload.get("user_id"))
+    user = db.session.get(User, payload.get("user_id"))
     if not user:
         return None, (jsonify(error="User not found"), 401)
 

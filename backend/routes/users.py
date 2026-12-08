@@ -33,7 +33,7 @@ def create_user():
     if not name or not email or not password or not role_id:
         return jsonify(error="name, email, password, and role_id are required"), 400
 
-    target_role = Role.query.get(role_id)
+    target_role = db.session.get(Role, role_id)
     if not target_role:
         return jsonify(error="Invalid role_id"), 400
 
