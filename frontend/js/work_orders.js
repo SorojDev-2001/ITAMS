@@ -40,7 +40,7 @@ function getStatusIdByName(name) {
 
 async function loadWorkOrders() {
   const tbody = document.getElementById("workOrdersBody");
-  tbody.innerHTML = '<tr><td colspan="8" class="loading-text">Loading work orders...</td></tr>';
+  setTableLoading(tbody, 8, "Loading work orders...");
 
   try {
     woList = await apiFetch("/work-orders");
@@ -70,13 +70,13 @@ async function loadWorkOrders() {
           actionsHtml = `
             <div class="actions-cell">
               <select id="techSelect-${wo.id}" style="width:auto;min-width:130px;">${opts}</select>
-              <button type="button" class="btn btn-primary btn-sm" onclick="assignTechnician(${wo.id})">Assign</button>
+              <button type="button" class="btn btn-primary btn-sm" onclick="assignTechnician(${wo.id}, this)">Assign</button>
             </div>`;
         } else if (isTech) {
           const btns = [];
           if (wo.status === "assigned") {
             btns.push(
-              `<button type="button" class="btn btn-primary btn-sm" onclick="startWork(${wo.id})">Start Work</button>`
+              `<button type="button" class="btn btn-primary btn-sm" onclick="startWork(${wo.id}, this)">Start Work</button>`
             );
           }
           if (wo.status === "in_progress") {
@@ -115,10 +115,12 @@ async function loadWorkOrders() {
   } catch (err) {
     tbody.innerHTML = "";
     showAlert("alertBox", err.message || "Failed to load work orders");
+  } finally {
+    tbody.classList.remove("is-refreshing");
   }
 }
 
-async function assignTechnician(woId) {
+async function assignTechnician(woId, btn) {
   showAlert("alertBox", "");
   const select = document.getElementById(`techSelect-${woId}`);
   const technicianId = Number(select?.value);
@@ -127,6 +129,7 @@ async function assignTechnician(woId) {
     return;
   }
 
+  setButtonLoading(btn, true, "Assigning...");
   try {
     await apiFetch(`/work-orders/${woId}/assign`, {
       method: "PUT",
@@ -136,16 +139,18 @@ async function assignTechnician(woId) {
     await loadWorkOrders();
   } catch (err) {
     showAlert("alertBox", err.message || "Failed to assign technician");
+    setButtonLoading(btn, false);
   }
 }
 
-async function startWork(woId) {
+async function startWork(woId, btn) {
   showAlert("alertBox", "");
   const statusId = getStatusIdByName("in_progress");
   if (!statusId) {
     showAlert("alertBox", "Status 'in_progress' not found in lookups.");
     return;
   }
+  setButtonLoading(btn, true, "Starting...");
   try {
     await apiFetch(`/work-orders/${woId}/status`, {
       method: "PUT",
@@ -155,6 +160,7 @@ async function startWork(woId) {
     await loadWorkOrders();
   } catch (err) {
     showAlert("alertBox", err.message || "Failed to update status");
+    setButtonLoading(btn, false);
   }
 }
 
@@ -180,6 +186,8 @@ async function handleResolveSubmit(e) {
     return;
   }
 
+  const btn = e.target.querySelector('button[type="submit"]');
+  setButtonLoading(btn, true, "Saving...");
   try {
     await apiFetch(`/work-orders/${woId}/status`, {
       method: "PUT",
@@ -194,6 +202,8 @@ async function handleResolveSubmit(e) {
     await loadWorkOrders();
   } catch (err) {
     showAlert("alertBox", err.message || "Failed to resolve work order");
+  } finally {
+    setButtonLoading(btn, false);
   }
 }
 
@@ -215,6 +225,8 @@ async function handleAddPartSubmit(e) {
   const partId = Number(document.getElementById("partSelect").value);
   const quantity = Number(document.getElementById("partQuantity").value || 1);
 
+  const btn = e.target.querySelector('button[type="submit"]');
+  setButtonLoading(btn, true, "Adding...");
   try {
     await apiFetch(`/work-orders/${woId}/parts`, {
       method: "POST",
@@ -225,6 +237,8 @@ async function handleAddPartSubmit(e) {
     await loadWorkOrders();
   } catch (err) {
     showAlert("alertBox", err.message || "Failed to add part");
+  } finally {
+    setButtonLoading(btn, false);
   }
 }
 

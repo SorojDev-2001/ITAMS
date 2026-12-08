@@ -15,7 +15,7 @@ async function initPartsPage() {
 
 async function loadParts() {
   const tbody = document.getElementById("partsTableBody");
-  tbody.innerHTML = '<tr><td colspan="3" class="loading-text">Loading parts...</td></tr>';
+  setTableLoading(tbody, 3, "Loading parts...");
 
   try {
     partsList = await apiFetch("/parts");
@@ -32,7 +32,7 @@ async function loadParts() {
           <td>${formatMoney(p.unit_price)}</td>
           <td class="actions-cell">
             <button type="button" class="btn btn-secondary btn-sm" onclick="editPart(${p.id})">Edit</button>
-            <button type="button" class="btn btn-danger btn-sm" onclick="deletePart(${p.id}, '${escapeHtml(p.name)}')">Delete</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="deletePart(${p.id}, '${escapeHtml(p.name)}', this)">Delete</button>
           </td>
         </tr>`
       )
@@ -40,6 +40,8 @@ async function loadParts() {
   } catch (err) {
     tbody.innerHTML = "";
     showAlert("alertBox", err.message || "Failed to load parts");
+  } finally {
+    tbody.classList.remove("is-refreshing");
   }
 }
 
@@ -63,12 +65,14 @@ function resetPartForm() {
 async function handleSavePart(e) {
   e.preventDefault();
   showAlert("alertBox", "");
+  const btn = e.target.querySelector('button[type="submit"]');
   const id = document.getElementById("partId").value;
   const payload = {
     name: document.getElementById("partName").value.trim(),
     unit_price: Number(document.getElementById("partPrice").value || 0),
   };
 
+  setButtonLoading(btn, true, id ? "Updating..." : "Saving...");
   try {
     if (id) {
       await apiFetch(`/parts/${id}`, { method: "PUT", body: JSON.stringify(payload) });
@@ -81,18 +85,27 @@ async function handleSavePart(e) {
     await loadParts();
   } catch (err) {
     showAlert("alertBox", err.message || "Failed to save part");
+  } finally {
+    setButtonLoading(btn, false);
   }
 }
 
-async function deletePart(partId, name) {
-  if (!confirm(`Delete part "${name}"?`)) return;
+async function deletePart(partId, name, btn) {
+  const confirmed = await confirmAction({
+    title: "Delete Part",
+    message: `Delete part "${name}"?`,
+    confirmText: "Delete",
+  });
+  if (!confirmed) return;
   showAlert("alertBox", "");
+  setButtonLoading(btn, true, "Deleting...");
   try {
     await apiFetch(`/parts/${partId}`, { method: "DELETE" });
     showAlert("alertBox", "Part deleted.", "success");
     await loadParts();
   } catch (err) {
     showAlert("alertBox", err.message || "Failed to delete part");
+    setButtonLoading(btn, false);
   }
 }
 

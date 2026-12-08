@@ -28,7 +28,7 @@ async function initMaintenancePage() {
 
 async function loadSchedules() {
   const tbody = document.getElementById("maintTableBody");
-  tbody.innerHTML = '<tr><td colspan="5" class="loading-text">Loading schedules...</td></tr>';
+  setTableLoading(tbody, 5, "Loading schedules...");
 
   try {
     schedulesList = await apiFetch("/maintenance");
@@ -62,8 +62,9 @@ async function loadSchedules() {
             <td>${s.interval_days} days</td>
             <td>${escapeHtml(s.next_due)}${dueBadge}</td>
             <td class="actions-cell">
+              <button type="button" class="btn btn-success btn-sm" onclick="completeSchedule(${s.id}, this)">Complete</button>
               <button type="button" class="btn btn-secondary btn-sm" onclick="editSchedule(${s.id})">Edit</button>
-              <button type="button" class="btn btn-danger btn-sm" onclick="deleteSchedule(${s.id})">Delete</button>
+              <button type="button" class="btn btn-danger btn-sm" onclick="deleteSchedule(${s.id}, this)">Delete</button>
             </td>
           </tr>`;
       })
@@ -71,6 +72,8 @@ async function loadSchedules() {
   } catch (err) {
     tbody.innerHTML = "";
     showAlert("alertBox", err.message || "Failed to load schedules");
+  } finally {
+    tbody.classList.remove("is-refreshing");
   }
 }
 
@@ -96,6 +99,7 @@ function resetMaintForm() {
 async function handleSaveSchedule(e) {
   e.preventDefault();
   showAlert("alertBox", "");
+  const btn = e.target.querySelector('button[type="submit"]');
   const id = document.getElementById("maintId").value;
   const payload = {
     asset_id: Number(document.getElementById("maintAsset").value),
@@ -104,6 +108,7 @@ async function handleSaveSchedule(e) {
     next_due: document.getElementById("maintNextDue").value,
   };
 
+  setButtonLoading(btn, true, id ? "Updating..." : "Saving...");
   try {
     if (id) {
       await apiFetch(`/maintenance/${id}`, { method: "PUT", body: JSON.stringify(payload) });
@@ -116,18 +121,40 @@ async function handleSaveSchedule(e) {
     await loadSchedules();
   } catch (err) {
     showAlert("alertBox", err.message || "Failed to save schedule");
+  } finally {
+    setButtonLoading(btn, false);
   }
 }
 
-async function deleteSchedule(id) {
-  if (!confirm("Delete this maintenance schedule?")) return;
+async function completeSchedule(id, btn) {
   showAlert("alertBox", "");
+  setButtonLoading(btn, true, "Completing...");
+  try {
+    await apiFetch(`/maintenance/${id}/complete`, { method: "POST" });
+    showAlert("alertBox", "Maintenance marked completed; next due date updated.", "success");
+    await loadSchedules();
+  } catch (err) {
+    showAlert("alertBox", err.message || "Failed to complete schedule");
+    setButtonLoading(btn, false);
+  }
+}
+
+async function deleteSchedule(id, btn) {
+  const confirmed = await confirmAction({
+    title: "Delete Schedule",
+    message: "Delete this maintenance schedule?",
+    confirmText: "Delete",
+  });
+  if (!confirmed) return;
+  showAlert("alertBox", "");
+  setButtonLoading(btn, true, "Deleting...");
   try {
     await apiFetch(`/maintenance/${id}`, { method: "DELETE" });
     showAlert("alertBox", "Schedule deleted.", "success");
     await loadSchedules();
   } catch (err) {
     showAlert("alertBox", err.message || "Failed to delete schedule");
+    setButtonLoading(btn, false);
   }
 }
 

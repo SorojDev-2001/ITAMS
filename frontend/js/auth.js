@@ -85,7 +85,18 @@ async function requireRole(allowedRoles = []) {
     return null;
   }
 
-  const user = await getCurrentUser();
+  let user = null;
+  const cached = localStorage.getItem("user");
+  if (cached) {
+    try {
+      user = JSON.parse(cached);
+    } catch {
+      user = null;
+    }
+  }
+  if (!user) {
+    user = await getCurrentUser();
+  }
   if (!user) {
     if (window.location.pathname.includes("asset_detail.html")) {
       sessionStorage.setItem("returnUrl", window.location.href);

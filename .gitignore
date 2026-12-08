@@ -15,3 +15,5 @@ env/
 .idea/
 .DS_Store
 Thumbs.db
+backend/seed.py
+backend/tests/test_api.py

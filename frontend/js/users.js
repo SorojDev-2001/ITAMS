@@ -25,7 +25,7 @@ async function initUsersPage() {
 
 async function loadUsers() {
   const tbody = document.getElementById("usersTableBody");
-  tbody.innerHTML = '<tr><td colspan="4" class="loading-text">Loading users...</td></tr>';
+  setTableLoading(tbody, 4, "Loading users...");
 
   try {
     const users = await apiFetch("/users");
@@ -49,7 +49,7 @@ async function loadUsers() {
             <td class="actions-cell">
               ${
                 canDelete
-                  ? `<button type="button" class="btn btn-danger btn-sm" onclick="handleDeleteUser(${u.id}, '${escapeHtml(u.name)}')">Delete</button>`
+                  ? `<button type="button" class="btn btn-danger btn-sm" onclick="handleDeleteUser(${u.id}, '${escapeHtml(u.name)}', this)">Delete</button>`
                   : `<span class="text-muted">-</span>`
               }
             </td>
@@ -59,6 +59,8 @@ async function loadUsers() {
   } catch (err) {
     tbody.innerHTML = "";
     showAlert("alertBox", err.message || "Failed to load users");
+  } finally {
+    tbody.classList.remove("is-refreshing");
   }
 }
 
@@ -66,7 +68,7 @@ async function handleCreateUser(e) {
   e.preventDefault();
   showAlert("alertBox", "");
   const btn = document.getElementById("createUserBtn");
-  btn.disabled = true;
+  setButtonLoading(btn, true, "Creating...");
 
   try {
     await apiFetch("/users", {
@@ -84,13 +86,19 @@ async function handleCreateUser(e) {
   } catch (err) {
     showAlert("alertBox", err.message || "Failed to create user");
   } finally {
-    btn.disabled = false;
+    setButtonLoading(btn, false);
   }
 }
 
-async function handleDeleteUser(userId, userName) {
-  if (!confirm(`Delete user "${userName}"?`)) return;
+async function handleDeleteUser(userId, userName, btn) {
+  const confirmed = await confirmAction({
+    title: "Delete User",
+    message: `Delete user "${userName}"?`,
+    confirmText: "Delete",
+  });
+  if (!confirmed) return;
   showAlert("alertBox", "");
+  setButtonLoading(btn, true, "Deleting...");
 
   try {
     await apiFetch(`/users/${userId}`, { method: "DELETE" });
@@ -98,6 +106,7 @@ async function handleDeleteUser(userId, userName) {
     await loadUsers();
   } catch (err) {
     showAlert("alertBox", err.message || "Failed to delete user");
+    setButtonLoading(btn, false);
   }
 }
 

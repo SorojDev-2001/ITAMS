@@ -53,7 +53,7 @@ async function initAssetsPage() {
 
 async function loadAssets() {
   const tbody = document.getElementById("assetsTableBody");
-  tbody.innerHTML = '<tr><td colspan="7" class="loading-text">Loading assets...</td></tr>';
+  setTableLoading(tbody, 7, "Loading assets...");
 
   const params = new URLSearchParams();
   const search = document.getElementById("filterSearch").value.trim();
@@ -92,7 +92,7 @@ async function loadAssets() {
             admin
               ? `<button type="button" class="btn btn-secondary btn-sm" onclick="openAssetModal(${a.id})">Edit</button>
                  <button type="button" class="btn btn-primary btn-sm" onclick="openAssignModal(${a.id}, '${escapeHtml(a.serial_no)}')">Assign</button>
-                 <button type="button" class="btn btn-danger btn-sm" onclick="handleDeleteAsset(${a.id}, '${escapeHtml(a.serial_no)}')">Delete</button>`
+                 <button type="button" class="btn btn-danger btn-sm" onclick="handleDeleteAsset(${a.id}, '${escapeHtml(a.serial_no)}', this)">Delete</button>`
               : ""
           }
         </td>
@@ -102,6 +102,8 @@ async function loadAssets() {
   } catch (err) {
     tbody.innerHTML = "";
     showAlert("alertBox", err.message || "Failed to load assets");
+  } finally {
+    tbody.classList.remove("is-refreshing");
   }
 }
 
@@ -137,6 +139,7 @@ function closeAssetModal() {
 async function handleSaveAsset(e) {
   e.preventDefault();
   showAlert("alertBox", "");
+  const btn = e.target.querySelector('button[type="submit"]');
   const id = document.getElementById("assetId").value;
 
   const payload = {
@@ -150,6 +153,7 @@ async function handleSaveAsset(e) {
     condition_id: Number(document.getElementById("assetCondition").value),
   };
 
+  setButtonLoading(btn, true, id ? "Updating..." : "Saving...");
   try {
     if (id) {
       await apiFetch(`/assets/${id}`, { method: "PUT", body: JSON.stringify(payload) });
@@ -162,6 +166,8 @@ async function handleSaveAsset(e) {
     await loadAssets();
   } catch (err) {
     showAlert("alertBox", err.message || "Failed to save asset");
+  } finally {
+    setButtonLoading(btn, false);
   }
 }
 
@@ -178,9 +184,11 @@ function closeAssignModal() {
 async function handleAssignAsset(e) {
   e.preventDefault();
   showAlert("alertBox", "");
+  const btn = e.target.querySelector('button[type="submit"]');
   const assetId = document.getElementById("assignAssetId").value;
   const userId = Number(document.getElementById("assignUserId").value);
 
+  setButtonLoading(btn, true, "Assigning...");
   try {
     await apiFetch(`/assets/${assetId}/assign`, {
       method: "POST",
@@ -191,18 +199,27 @@ async function handleAssignAsset(e) {
     await loadAssets();
   } catch (err) {
     showAlert("alertBox", err.message || "Failed to assign asset");
+  } finally {
+    setButtonLoading(btn, false);
   }
 }
 
-async function handleDeleteAsset(assetId, serialNo) {
-  if (!confirm(`Delete asset "${serialNo}"?`)) return;
+async function handleDeleteAsset(assetId, serialNo, btn) {
+  const confirmed = await confirmAction({
+    title: "Delete Asset",
+    message: `Delete asset "${serialNo}"? This cannot be undone.`,
+    confirmText: "Delete",
+  });
+  if (!confirmed) return;
   showAlert("alertBox", "");
+  setButtonLoading(btn, true, "Deleting...");
   try {
     await apiFetch(`/assets/${assetId}`, { method: "DELETE" });
     showAlert("alertBox", "Asset deleted.", "success");
     await loadAssets();
   } catch (err) {
     showAlert("alertBox", err.message || "Failed to delete asset");
+    setButtonLoading(btn, false);
   }
 }
 

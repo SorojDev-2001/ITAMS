@@ -1,5 +1,6 @@
 from datetime import date, datetime, timezone
 from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import inspect as sa_inspect
 
 db = SQLAlchemy()
 
@@ -129,6 +130,9 @@ class Asset(db.Model):
 
     @property
     def current_assignment(self):
+        if "assignments" not in sa_inspect(self).unloaded:
+            active = [a for a in self.assignments if a.returned_date is None]
+            return max(active, key=lambda a: a.id) if active else None
         return (
             AssetAssignment.query.filter_by(asset_id=self.id, returned_date=None)
             .order_by(AssetAssignment.id.desc())
