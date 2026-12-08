@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Work Orders - ITAMS</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div class="app-layout">
+    <aside id="sidebar" class="sidebar"></aside>
+    <div class="main-wrapper">
+      <header class="topbar">
+        <button id="menuToggle" class="menu-toggle" type="button">Menu</button>
+        <h1 class="topbar-title">Work Orders</h1>
+      </header>
+      <main class="main-content">
+        <div id="alertBox"></div>
+
+        <div class="card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tracking ID</th>
+                  <th>Asset</th>
+                  <th>Description</th>
+                  <th>Priority</th>
+                  <th>Status</th>
+                  <th>Technician</th>
+                  <th>Costs &amp; Parts</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="workOrdersBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Mark Resolved Modal -->
+  <div id="resolveModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="card-title">Mark Work Order Resolved</h2>
+        <button type="button" class="modal-close" onclick="closeResolveModal()">&times;</button>
+      </div>
+      <form id="resolveForm">
+        <input type="hidden" id="resolveWoId">
+        <div class="form-group">
+          <label for="repairNotes">Repair Notes</label>
+          <textarea id="repairNotes" placeholder="Describe the fix performed..."></textarea>
+        </div>
+        <div class="form-group">
+          <label for="laborCost">Labor Cost</label>
+          <input type="number" step="0.01" min="0" id="laborCost" value="0" required>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeResolveModal()">Cancel</button>
+          <button type="submit" class="btn btn-success">Mark Resolved</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Part Modal -->
+  <div id="addPartModal" class="modal-backdrop hidden"></div>
+  <div id="partModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="card-title">Add Part Used: <span id="partWoLabel"></span></h2>
+        <button type="button" class="modal-close" onclick="closePartModal()">&times;</button>
+      </div>
+      <form id="addPartForm">
+        <input type="hidden" id="partWoId">
+        <div class="form-group">
+          <label for="partSelect">Part</label>
+          <select id="partSelect" required></select>
+        </div>
+        <div class="form-group">
+          <label for="partQuantity">Quantity</label>
+          <input type="number" min="1" id="partQuantity" value="1" required>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closePartModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary">Add Part</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/nav.js"></script>
+  <script src="../js/work_orders.js"></script>
+</body>
+</html>

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reports - ITAMS</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div class="app-layout">
+    <aside id="sidebar" class="sidebar"></aside>
+    <div class="main-wrapper">
+      <header class="topbar">
+        <button id="menuToggle" class="menu-toggle" type="button">Menu</button>
+        <h1 class="topbar-title">Reports &amp; Analytics</h1>
+        <button id="downloadPdfBtn" class="btn btn-primary btn-sm" type="button">Download PDF Report</button>
+      </header>
+      <main class="main-content">
+        <div id="alertBox"></div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">Average Resolution Time</div>
+            <div id="avgResolution" class="stat-value">-</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Monthly Maintenance Count &amp; Cost</h2>
+          </div>
+          <canvas id="monthlyChart" style="max-height: 260px; margin-bottom: 16px;"></canvas>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Month</th>
+                  <th>Work Orders</th>
+                  <th>Total Cost</th>
+                </tr>
+              </thead>
+              <tbody id="monthlyBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Most Failure-Prone Devices</h2>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Serial No</th>
+                  <th>Type</th>
+                  <th>Brand</th>
+                  <th>Issues Reported</th>
+                </tr>
+              </thead>
+              <tbody id="failureBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Warranties Expiring Within 30 Days</h2>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Serial No</th>
+                  <th>Type</th>
+                  <th>Brand</th>
+                  <th>Warranty Expiry</th>
+                </tr>
+              </thead>
+              <tbody id="warrantyBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/nav.js"></script>
+  <script src="../js/reports.js"></script>
+</body>
+</html>
